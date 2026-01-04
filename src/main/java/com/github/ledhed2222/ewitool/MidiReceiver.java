@@ -103,8 +103,8 @@ public class MidiReceiver implements Receiver {
         }
       }
 
-      if (messageBytes[0] == MidiHandler.MIDI_SYSEX_NONREALTIME && 
-          messageBytes[1] == 0x00) { // DEVICE ID
+      if (messageBytes[0] == MidiHandler.MIDI_SYSEX_NONREALTIME &&
+          (messageBytes[1] & 0xFF) <= 0x7F) { // DEVICE ID (accept any valid device ID 0x00-0x7F)
         if (messageBytes.length != (MidiHandler.EWI_SYSEX_ID_RESPONSE_LEN - 1)) {
           sharedData.deviceIdQ.add( SharedData.DeviceIdResponse.WRONG_LENGTH );
           return;
@@ -118,7 +118,9 @@ public class MidiReceiver implements Receiver {
           return;
         }
         // Could get firmware version here too if needed...
-        Debugger.log( "DEBUG - MidiReceiver got correct EWI4000s Device ID" );
+        int deviceId = messageBytes[1] & 0xFF;
+        Debugger.log( "DEBUG - MidiReceiver got correct EWI4000s Device ID response (Device ID: 0x" +
+                     String.format("%02X", deviceId) + ")" );
         sharedData.deviceIdQ.add( SharedData.DeviceIdResponse.IS_EWI4000S);
         // must use runLater as not on GUI thread here...
         Platform.runLater( () -> {
@@ -127,9 +129,17 @@ public class MidiReceiver implements Receiver {
         return;
       }
 
-      System.err.println( "Warning - Unrecognised SysEx type of length " + messageBytes.length + 
-                          " received from EWI, starting: " + messageBytes[0] + " " + messageBytes[1] + 
-                          " " + messageBytes[2] );
+      // Format message bytes as hex for easier debugging
+      StringBuilder hexDump = new StringBuilder();
+      int dumpLength = Math.min(messageBytes.length, 16); // Show first 16 bytes
+      for (int i = 0; i < dumpLength; i++) {
+        hexDump.append(String.format("0x%02X ", messageBytes[i] & 0xFF));
+      }
+      if (messageBytes.length > 16) {
+        hexDump.append("...");
+      }
+      System.err.println( "Warning - Unrecognised SysEx type of length " + messageBytes.length +
+                          " received from EWI: " + hexDump.toString().trim() );
     }
   }
 
