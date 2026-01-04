@@ -25,9 +25,11 @@ import javafx.event.ActionEvent;
 import javafx.stage.Stage;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -35,6 +37,12 @@ import javafx.scene.control.Alert.AlertType;
 import javafx.scene.image.Image;
 import javafx.scene.input.KeyCombination;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.VBox;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.stage.Modality;
+import javafx.stage.Stage;
+import javafx.stage.StageStyle;
 
 public class UiMain extends Application {
 
@@ -180,44 +188,85 @@ public class UiMain extends Application {
           errAlert.initOwner( mainStage );
           errAlert.showAndWait();
         } else {
-          Alert busyAlert = new Alert( AlertType.INFORMATION, "Fetching all patches.  Please wait..." );
-          busyAlert.setTitle( "EWItool - Fetching patches..." );
-          busyAlert.setHeaderText( null );
-          busyAlert.initOwner( mainStage );
-          busyAlert.show();
+          // Create a custom progress dialog
+          Stage progressStage = new Stage();
+          progressStage.initStyle(StageStyle.UTILITY);
+          progressStage.initModality(Modality.APPLICATION_MODAL);
+          progressStage.initOwner(mainStage);
+          progressStage.setTitle("Fetching Patches");
+          progressStage.setResizable(false);
+
+          Label statusLabel = new Label("Preparing to fetch patches...");
+          ProgressBar progressBar = new ProgressBar(0);
+          progressBar.setPrefWidth(300);
+
+          VBox vbox = new VBox(15);
+          vbox.setAlignment(Pos.CENTER);
+          vbox.setPadding(new Insets(20));
+          vbox.getChildren().addAll(statusLabel, progressBar);
+
+          Scene scene = new Scene(vbox);
+          progressStage.setScene(scene);
+          progressStage.show();
 
           // Run the fetch operation in a background thread to avoid blocking the UI
           Task<Void> fetchTask = new Task<Void>() {
             @Override
             protected Void call() throws Exception {
               sharedData.clear();
+              System.out.println("=== Starting patch fetch operation ===");
+              System.out.println("Total patches to fetch: " + EWI4000sPatch.EWI_NUM_PATCHES);
+
               for (int p = 0; p < EWI4000sPatch.EWI_NUM_PATCHES; p++) {
                 final int patchNum = p;
-                Platform.runLater(() -> busyAlert.setContentText("Fetching patch " + (patchNum + 1) + " of 100..."));
+                final int displayNum = patchNum + 1;
+
+                // Update progress (0.0 to 1.0)
+                updateProgress(patchNum, EWI4000sPatch.EWI_NUM_PATCHES);
+
+                // Update status message
+                updateMessage("Fetching patch " + displayNum + " of " + EWI4000sPatch.EWI_NUM_PATCHES + "...");
+
+                // Console output for progress tracking
+                System.out.println("Fetching patch " + displayNum + "/" + EWI4000sPatch.EWI_NUM_PATCHES);
+
                 midiHandler.requestPatch( p );
               }
+
+              // Set to complete
+              updateProgress(EWI4000sPatch.EWI_NUM_PATCHES, EWI4000sPatch.EWI_NUM_PATCHES);
+              updateMessage("All patches fetched successfully!");
+              System.out.println("=== Patch fetch completed successfully ===");
+
               return null;
             }
 
             @Override
             protected void succeeded() {
-              busyAlert.close();
+              progressStage.close();
               ((CurrentPatchSetTab) currentPatchSetTab).updateLabels();
               ((PatchEditorTab) patchEditorTab).populateCombo( sharedData );
               currentPatchSetTab.setDisable( false );
               patchEditorTab.setDisable( false );
               tabPane.getSelectionModel().select( currentPatchSetTab );
+              System.out.println("UI updated with fetched patches");
             }
 
             @Override
             protected void failed() {
-              busyAlert.close();
+              progressStage.close();
+              System.err.println("ERROR: Patch fetch failed - " + getException().getMessage());
+              getException().printStackTrace();
               Alert errAlert = new Alert( AlertType.ERROR, "Failed to fetch patches: " + getException().getMessage());
               errAlert.setTitle( "EWItool - Error" );
               errAlert.initOwner( mainStage );
               errAlert.showAndWait();
             }
           };
+
+          // Bind progress bar and label to task properties
+          progressBar.progressProperty().bind(fetchTask.progressProperty());
+          statusLabel.textProperty().bind(fetchTask.messageProperty());
 
           new Thread(fetchTask).start();
         }

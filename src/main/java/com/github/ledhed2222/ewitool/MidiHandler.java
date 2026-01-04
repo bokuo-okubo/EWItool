@@ -268,12 +268,14 @@ public class MidiHandler {
         Integer pGot = sharedData.patchQ.poll( MIDI_TIMEOUT_MS, TimeUnit.MILLISECONDS );
         if (pGot == null)  {
           Debugger.log( "DEBUG - MidiHandler patch request timed out" );
+          System.err.println("⚠ Timeout waiting for patch " + (p + 1) + ", retrying...");
           sharedData.patchQ.clear();
           // sendSystemReset();
         } else 	if (pGot == p) {
           gotIt = true;
         } else if (pGot != p) {
           Debugger.log( "DEBUG - MidiHandler Got out-of-sync patch: " + p );
+          System.err.println("⚠ Out-of-sync patch received (expected " + (p + 1) + ", got " + (pGot + 1) + "), retrying...");
           sharedData.patchQ.clear();
         } 
       }

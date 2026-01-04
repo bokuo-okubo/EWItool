@@ -84,6 +84,7 @@ public class MidiReceiver implements Receiver {
               if (thisPatchNum == 99) sharedData.setLastPatchLoaded( thisPatchNum );
               sharedData.patchQ.add( thisPatchNum );
               Debugger.log( "DEBUG - MidiReceiver: Patch number: " + thisPatchNum + " received" );
+              System.out.println("✓ Received patch " + (thisPatchNum + 1) + " from EWI");
             }
           }
           return;
