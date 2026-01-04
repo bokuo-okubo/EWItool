@@ -20,6 +20,7 @@ package com.github.ledhed2222.ewitool;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.beans.value.ObservableValue;
+import javafx.concurrent.Task;
 import javafx.event.ActionEvent;
 import javafx.stage.Stage;
 import javafx.scene.Scene;
@@ -180,21 +181,45 @@ public class UiMain extends Application {
           errAlert.showAndWait();
         } else {
           Alert busyAlert = new Alert( AlertType.INFORMATION, "Fetching all patches.  Please wait..." );
-          busyAlert.setTitle( "EWItool" );
+          busyAlert.setTitle( "EWItool - Fetching patches..." );
           busyAlert.setHeaderText( null );
           busyAlert.initOwner( mainStage );
           busyAlert.show();
-          sharedData.clear();
-          for (int p = 0; p < EWI4000sPatch.EWI_NUM_PATCHES; p++) {
-            midiHandler.requestPatch( p );
-            busyAlert.setTitle( (p + 1) + " of 100" );
-          }
-          busyAlert.close();
-          ((CurrentPatchSetTab) currentPatchSetTab).updateLabels();
-          ((PatchEditorTab) patchEditorTab).populateCombo( sharedData );
-          currentPatchSetTab.setDisable( false );
-          patchEditorTab.setDisable( false );
-          tabPane.getSelectionModel().select( currentPatchSetTab );
+
+          // Run the fetch operation in a background thread to avoid blocking the UI
+          Task<Void> fetchTask = new Task<Void>() {
+            @Override
+            protected Void call() throws Exception {
+              sharedData.clear();
+              for (int p = 0; p < EWI4000sPatch.EWI_NUM_PATCHES; p++) {
+                final int patchNum = p;
+                Platform.runLater(() -> busyAlert.setContentText("Fetching patch " + (patchNum + 1) + " of 100..."));
+                midiHandler.requestPatch( p );
+              }
+              return null;
+            }
+
+            @Override
+            protected void succeeded() {
+              busyAlert.close();
+              ((CurrentPatchSetTab) currentPatchSetTab).updateLabels();
+              ((PatchEditorTab) patchEditorTab).populateCombo( sharedData );
+              currentPatchSetTab.setDisable( false );
+              patchEditorTab.setDisable( false );
+              tabPane.getSelectionModel().select( currentPatchSetTab );
+            }
+
+            @Override
+            protected void failed() {
+              busyAlert.close();
+              Alert errAlert = new Alert( AlertType.ERROR, "Failed to fetch patches: " + getException().getMessage());
+              errAlert.setTitle( "EWItool - Error" );
+              errAlert.initOwner( mainStage );
+              errAlert.showAndWait();
+            }
+          };
+
+          new Thread(fetchTask).start();
         }
       });
       ewiMenu.getItems().addAll( fetchAllItem );
