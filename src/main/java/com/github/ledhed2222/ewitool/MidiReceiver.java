@@ -40,13 +40,17 @@ public class MidiReceiver implements Receiver {
 
   @Override
   public synchronized void send( MidiMessage message, long timeStamp ) {
-    
+
     // we are currently only interested in SysEx messages from the EWI
-    // Unfortunately the structure of the SysEx messages is not consistent - we 
+    // Unfortunately the structure of the SysEx messages is not consistent - we
     // have to examine the first few bytes...
 
     if (message instanceof SysexMessage) {
       byte[] messageBytes = ((SysexMessage) message).getData();
+      System.out.println("DEBUG: SysEx message received, length=" + messageBytes.length +
+                         ", first bytes: 0x" + String.format("%02X %02X %02X %02X",
+                         messageBytes[0] & 0xFF, messageBytes[1] & 0xFF,
+                         messageBytes[2] & 0xFF, messageBytes[3] & 0xFF));
       
       if (sharedData.getMidiMonitoring()) {
         mmsg.type = MidiMsgType.SYSEX;
@@ -54,10 +58,12 @@ public class MidiReceiver implements Receiver {
         sharedData.monitorQ.add( mmsg );
       }
 
-      if (messageBytes[0] == MidiHandler.MIDI_SYSEX_AKAI_ID && 
+      if (messageBytes[0] == MidiHandler.MIDI_SYSEX_AKAI_ID &&
           messageBytes[1] == MidiHandler.MIDI_SYSEX_AKAI_EWI4K /* &&
 	        messageBytes[2] == MidiHandler.MIDI_SYSEX_ALLCHANNELS */
          ) { // PATCH or QuickPC
+
+        System.out.println("DEBUG: AKAI EWI message received, type byte: 0x" + String.format("%02X", messageBytes[3] & 0xFF));
 
         if (messageBytes[3] == MidiHandler.MIDI_PRESET_DUMP) {
           if (messageBytes.length != (MidiHandler.EWI_SYSEX_PRESET_DUMP_LEN - 1)) {
@@ -70,6 +76,8 @@ public class MidiReceiver implements Receiver {
           for (int b = 0; b < (MidiHandler.EWI_SYSEX_PRESET_DUMP_LEN - 1); b++) thisPatch.patchBlob[b+1] = messageBytes[b];
           thisPatch.patchBlob[MidiHandler.EWI_SYSEX_PRESET_DUMP_LEN - 1] = (byte) 0b11110111; // 0xf7
           thisPatch.decodeBlob();
+          System.out.println("DEBUG: Patch dump received, header[3] = 0x" + String.format("%02X", thisPatch.header[3] & 0xFF) +
+                             ", internalPatchNum = " + thisPatch.internalPatchNum);
           if (thisPatch.header[3] == MidiHandler.MIDI_SYSEX_ALLCHANNELS) {
             int thisPatchNum = thisPatch.internalPatchNum;   
             if (thisPatchNum < 0 || thisPatchNum >= EWI4000sPatch.EWI_NUM_PATCHES) {
@@ -86,6 +94,10 @@ public class MidiReceiver implements Receiver {
               Debugger.log( "DEBUG - MidiReceiver: Patch number: " + thisPatchNum + " received" );
               System.out.println("✓ Received patch " + (thisPatchNum + 1) + " from EWI");
             }
+          } else {
+            System.err.println("DEBUG: Patch dump ignored - header[3] is 0x" +
+                               String.format("%02X", thisPatch.header[3] & 0xFF) +
+                               " (expected 0x7F for ALL CHANNELS)");
           }
           return;
         }

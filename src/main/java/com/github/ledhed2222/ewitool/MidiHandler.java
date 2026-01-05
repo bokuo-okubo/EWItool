@@ -257,12 +257,19 @@ public class MidiHandler {
     reqMsg[2] = MIDI_SYSEX_AKAI_EWI4K;	// 0x64 100.
     reqMsg[3] = MIDI_SYSEX_CHANNEL;	// 0x00
     reqMsg[4] = MIDI_PRESET_DUMP_REQ;	// 0x40 64.
-    reqMsg[5] = (byte) sharedData.ewiPatchNums[p]; 
+    reqMsg[5] = (byte) sharedData.ewiPatchNums[p];
     reqMsg[6] = MIDI_SYSEX_TRAILER;	// 0xf7 -9.
+
+    System.out.println("DEBUG: Patch request message created: " +
+                       String.format("0x%02X 0x%02X 0x%02X 0x%02X 0x%02X 0x%02X 0x%02X",
+                       reqMsg[0] & 0xFF, reqMsg[1] & 0xFF, reqMsg[2] & 0xFF, reqMsg[3] & 0xFF,
+                       reqMsg[4] & 0xFF, reqMsg[5] & 0xFF, reqMsg[6] & 0xFF));
+
     boolean gotIt = false;
     try {
       while (!gotIt) {
         Debugger.log( "DEBUG - MidiHandler Sending request for patch: " + p + " (Internal patch #: " + sharedData.ewiPatchNums[p] +")" );
+        System.out.println("→ Sending patch request for patch " + (p + 1));
         sendSysEx( reqMsg.clone(), SendMsg.DelayType.SHORT );
         // wait for a patch to be received, or timeout
         Integer pGot = sharedData.patchQ.poll( MIDI_TIMEOUT_MS, TimeUnit.MILLISECONDS );
@@ -353,6 +360,7 @@ public class MidiHandler {
     msg.msgType = SendMsg.MidiMsgType.SYSEX;
     msg.bytes = sysexBytes;
     msg.delay = pause;
+    System.out.println("DEBUG: Adding SysEx message to sendQ (length=" + sysexBytes.length + ")");
     sharedData.sendQ.add( msg );
   }
 

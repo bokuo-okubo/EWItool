@@ -25,6 +25,7 @@ import javafx.event.ActionEvent;
 import javafx.stage.Stage;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuBar;
@@ -200,10 +201,13 @@ public class UiMain extends Application {
           ProgressBar progressBar = new ProgressBar(0);
           progressBar.setPrefWidth(300);
 
+          // Create cancel button
+          Button cancelButton = new Button("Cancel");
+
           VBox vbox = new VBox(15);
           vbox.setAlignment(Pos.CENTER);
           vbox.setPadding(new Insets(20));
-          vbox.getChildren().addAll(statusLabel, progressBar);
+          vbox.getChildren().addAll(statusLabel, progressBar, cancelButton);
 
           Scene scene = new Scene(vbox);
           progressStage.setScene(scene);
@@ -218,6 +222,13 @@ public class UiMain extends Application {
               System.out.println("Total patches to fetch: " + EWI4000sPatch.EWI_NUM_PATCHES);
 
               for (int p = 0; p < EWI4000sPatch.EWI_NUM_PATCHES; p++) {
+                // Check if task was cancelled
+                if (isCancelled()) {
+                  updateMessage("Fetch cancelled by user");
+                  System.out.println("=== Patch fetch cancelled by user ===");
+                  break;
+                }
+
                 final int patchNum = p;
                 final int displayNum = patchNum + 1;
 
@@ -262,11 +273,30 @@ public class UiMain extends Application {
               errAlert.initOwner( mainStage );
               errAlert.showAndWait();
             }
+
+            @Override
+            protected void cancelled() {
+              progressStage.close();
+              System.out.println("Patch fetch was cancelled");
+              // Update UI with any patches that were fetched before cancellation
+              if (sharedData.ewiPatchList[0] != null) {
+                ((CurrentPatchSetTab) currentPatchSetTab).updateLabels();
+                ((PatchEditorTab) patchEditorTab).populateCombo( sharedData );
+                currentPatchSetTab.setDisable( false );
+                patchEditorTab.setDisable( false );
+              }
+            }
           };
 
           // Bind progress bar and label to task properties
           progressBar.progressProperty().bind(fetchTask.progressProperty());
           statusLabel.textProperty().bind(fetchTask.messageProperty());
+
+          // Set up cancel button action
+          cancelButton.setOnAction(e -> {
+            fetchTask.cancel();
+            cancelButton.setDisable(true);
+          });
 
           new Thread(fetchTask).start();
         }

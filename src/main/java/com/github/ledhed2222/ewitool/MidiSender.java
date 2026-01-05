@@ -91,13 +91,23 @@ public class MidiSender implements Runnable {
             break;
           case SYSEX:
             try {
-              Debugger.log( "DBEUG - MidiSender thread got SysEx to send.  Length: " + msg.bytes.length );
+              Debugger.log( "DEBUG - MidiSender thread got SysEx to send.  Length: " + msg.bytes.length );
               if (msg.bytes.length == 0 || msg.bytes[0] != MidiHandler.MIDI_SYSEX_HEADER) {
                 System.err.println( "Error - MidiSender received invalid SysEx send request" );
                 System.exit( 1 );
               }
+              // Log the first few bytes of the message
+              StringBuilder hexMsg = new StringBuilder();
+              int logLen = Math.min(msg.bytes.length, 8);
+              for (int i = 0; i < logLen; i++) {
+                hexMsg.append(String.format("0x%02X ", msg.bytes[i] & 0xFF));
+              }
+              if (msg.bytes.length > 8) hexMsg.append("...");
+              System.out.println("DEBUG: MidiSender sending SysEx: " + hexMsg.toString());
+
               SysexMessage sysEx = new SysexMessage( msg.bytes, msg.bytes.length );
               receiver.send( sysEx, NOW );
+              System.out.println("DEBUG: MidiSender sent SysEx successfully");
               if (sharedData.getMidiMonitoring()) {
                 mmsg.type = MidiMsgType.SYSEX;
                 mmsg.bytes = sysEx.getMessage();
